@@ -9,6 +9,9 @@ from .power import (
     mde_proportion,
     mde_mean,
 )
+from .sequential import obf_boundaries, sequential_decision, simulate_peeking
+from .multiple import adjust_pvalues, reject
+from .bayesian import BayesResult, beta_binomial_test, normal_mean_test
 
 __all__ = [
     "TestResult",
@@ -22,6 +25,14 @@ __all__ = [
     "sample_size_mean",
     "mde_proportion",
     "mde_mean",
+    "obf_boundaries",
+    "sequential_decision",
+    "simulate_peeking",
+    "adjust_pvalues",
+    "reject",
+    "BayesResult",
+    "beta_binomial_test",
+    "normal_mean_test",
 ]
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "abkit"
-version = "0.1.0"
-description = "A rigorous, simulation-validated A/B testing toolkit: frequentist tests, SRM checks, CUPED variance reduction and power analysis."
+version = "1.0.0"
+description = "A rigorous, simulation-validated A/B testing toolkit: frequentist, sequential and Bayesian tests, SRM checks, CUPED, multiple-testing corrections and power analysis."
 authors = [{ name = "Adhyan Tyagi" }]
 readme = "README.md"
 requires-python = ">=3.10"

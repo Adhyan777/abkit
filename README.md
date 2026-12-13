@@ -1,88 +1,107 @@
 # abkit: a simulation-validated A/B testing toolkit
 
-`abkit` is a Python toolkit for analysing online controlled experiments (A/B tests) **correctly**. It covers the parts most analyses get wrong: broken traffic splits, misleading lift intervals, under-powered tests, and noisy revenue metrics.
+`abkit` is a Python toolkit and Streamlit app for analysing online controlled experiments (A/B tests) **correctly**. It covers the parts most analyses get wrong: broken traffic splits, peeking at results early, testing many metrics at once, noisy revenue metrics, and under-powered tests.
 
-Every method is checked by **Monte Carlo simulation**: thousands of fake experiments where the true effect is known, so we can measure whether each method's false positive rate, power and confidence-interval coverage match what statistics promises.
+Every method is checked by **Monte Carlo simulation**: thousands of synthetic experiments where the true effect is known, to verify that false positive rates, power and confidence-interval coverage match what statistics promises.
 
-## Features (v0.1)
+**Live app:** _add your Streamlit Cloud link here_
+
+## Features
 
 | Module | What it does |
 |---|---|
-| `stats.proportion_test` | Two-proportion z-test for conversion-type metrics; absolute difference CI and **delta-method CI for relative lift** |
-| `stats.mean_test` | Welch's t-test for continuous metrics (revenue, time spent); no equal-variance assumption |
-| `srm.srm_check` | **Sample Ratio Mismatch** detection (chi-square), so you don't trust a broken experiment |
-| `cuped.cuped_test` | **CUPED** variance reduction using pre-experiment data (Deng et al., 2013) |
-| `power.*` | Sample size and minimum detectable effect for rates and means, including the sample saved by CUPED |
-| `simulate.*` | Experiment generators with a known true effect, used for validation |
+| `stats` | Two-proportion z-test and Welch's t-test, with a **delta-method CI for relative lift** |
+| `srm` | **Sample Ratio Mismatch** detection (chi-square), so you don't trust a broken experiment |
+| `cuped` | **CUPED** variance reduction using pre-experiment data (Deng et al., 2013) |
+| `power` | Sample size and minimum detectable effect, including the sample saved by CUPED |
+| `sequential` | **The peeking problem** simulated, and fixed with O'Brien-Fleming group-sequential boundaries |
+| `multiple` | Bonferroni, Holm and Benjamini-Hochberg corrections for many metrics |
+| `bayesian` | Probability treatment is better, expected loss, credible intervals (Beta-Binomial and normal models) |
+| `simulate` | Experiment generators with a known true effect, used for validation |
+| `app/` | Streamlit app: upload a CSV for a full report, plan sample sizes, run the peeking simulator |
 
 ## Validation results
 
-From `python scripts/validate.py --sims 5000` (full output in [`results/validation.md`](results/validation.md)):
+From `python scripts/validate.py --sims 5000` (full report in [`results/validation.md`](results/validation.md)):
+
+**Core tests and CUPED**
 
 | Check | Target | Result |
 |---|---|---|
 | A/A false positive rate, conversion z-test | 5% | 4.6% |
-| Power at calculator's sample size (57,763/group) | 80% | 79.4% |
-| A/A false positive rate, CUPED | 5% | 5.1% |
-| 95% CI coverage, CUPED | 95% | 94.7% |
+| Power at the calculator's sample size (57,763/group) | 80% | 79.4% |
+| 95% CI coverage of the true effect, CUPED | 95% | 94.7% |
 | Variance reduction from CUPED at ρ = 0.7 | ρ² = 49% | 49.0% |
-| **Sample size needed, CUPED vs plain t-test** | | **49% fewer users (20,434 vs 40,066)** |
-| **Power at same sample size, CUPED vs plain** | | **97.4% vs 79.9%** |
-| SRM detection of a 49/51 split (100k users) | high | 99.8% |
-| SRM false alarms on a fair split | 0.1% | 0.0% |
+| **Users needed, CUPED vs plain t-test** | | **49% fewer** (20,434 vs 40,066) |
+| SRM detection of a broken 49/51 split | high | 99.8% |
 
-Each result also has a Monte Carlo interval in the full report, because 5,000 simulations still carry sampling error. (One run showed a 4.1% A/A rate for the plain Welch test; re-running with another seed gave 5.2%, confirming it was simulation noise.)
+**The peeking problem** (10 interim looks)
+
+| Analysis | False positive rate | Power |
+|---|---|---|
+| One look at the end | 5.2% | 80.7% |
+| Naive peeking (stop at first p < 0.05) | **19.1%** | 87.7% |
+| O'Brien-Fleming boundaries | 5.1% | 79.0% |
+
+O'Brien-Fleming keeps the 5% guarantee and, with a real effect, used on average only 77% of the planned sample.
+
+**Testing 20 metrics at once** (5 with a real effect)
+
+| Method | P(any false positive) | False discovery rate | Power |
+|---|---|---|---|
+| No correction | 52.7% | 12.8% | 85.3% |
+| Holm | 4.5% | 1.5% | 50.3% |
+| Benjamini-Hochberg | 14.9% | 3.7% | 65.2% |
+
+The O'Brien-Fleming boundaries match the published tables (Jennison & Turnbull, 2000) to 3 decimals.
+
+## Case study
+
+[`CASE_STUDY.md`](CASE_STUDY.md) analyses a simulated checkout-redesign experiment end to end and writes the result up as a decision memo for a product manager. It shows CUPED turning an inconclusive revenue result into a significant one.
 
 ## Quick start
 
 ```bash
-pip install -e ".[dev]"
-pytest                          # 18 unit tests
-python scripts/validate.py      # Monte Carlo validation (~1 min)
+pip install -e ".[dev,app]"
+pytest                               # 35 unit tests
+python scripts/validate.py           # Monte Carlo validation (~1 min)
+streamlit run app/streamlit_app.py   # the app
 ```
 
 ```python
-from abkit import srm_check, proportion_test, cuped_test, sample_size_proportion
+from abkit import (srm_check, proportion_test, cuped_test, sample_size_proportion,
+                   sequential_decision, adjust_pvalues, beta_binomial_test)
 
-# 1. Plan: how many users do I need?
-sample_size_proportion(baseline=0.10, mde_rel=0.05)        # -> 57,763 per group
-
-# 2. Check the split before looking at results
-print(srm_check([50_210, 49_790]).summary())
-
-# 3. Analyse
+sample_size_proportion(baseline=0.10, mde_rel=0.05)          # -> 57,763 users per group
+print(srm_check([50_210, 49_790]).summary())                  # is the split healthy?
 print(proportion_test(5_120, 50_210, 5_390, 49_790).summary())
-
-# 4. Revenue metric with pre-experiment spend as covariate
-result, variance_reduction = cuped_test(y_control, x_control, y_treatment, x_treatment)
+print(sequential_decision([1.2, 2.9], n_looks=5).summary())  # safe early stopping
+adjust_pvalues([0.01, 0.04, 0.30], method="holm")             # many metrics
+print(beta_binomial_test(5_120, 50_210, 5_390, 49_790).summary())
 ```
 
 ## Project structure
 
 ```
 abkit/
-├── src/abkit/
-│   ├── stats.py      # z-test, Welch t-test, delta-method lift CI
-│   ├── srm.py        # sample ratio mismatch
-│   ├── cuped.py      # variance reduction
-│   ├── power.py      # sample size & MDE
-│   └── simulate.py   # synthetic experiments with known truth
-├── tests/            # pytest unit tests
-├── scripts/validate.py
-└── results/validation.md
+├── src/abkit/          # the library
+├── app/                # Streamlit app
+├── tests/              # 35 pytest unit tests
+├── scripts/            # validation & sample-data generators
+├── data/               # simulated sample experiment
+├── results/            # validation report
+└── CASE_STUDY.md
 ```
 
-## Roadmap
+## Deploying the app
 
-- [x] **v0.1:** core tests, SRM, CUPED, power analysis, simulation validation
-- [ ] **v0.2:** the "peeking problem": show by simulation how checking results daily inflates false positives, then fix it with sequential testing (always-valid p-values / O'Brien-Fleming boundaries)
-- [ ] **v0.3:** many metrics at once: Bonferroni and Benjamini-Hochberg corrections, guardrail metrics
-- [ ] **v0.4:** Bayesian A/B analysis (probability to beat control, expected loss)
-- [ ] **v0.5:** Streamlit app: upload a CSV, get a full experiment report
-- [ ] **Case study:** end-to-end analysis of a public experiment dataset, written as a decision memo for a product manager
+Push to GitHub, then on [share.streamlit.io](https://share.streamlit.io) choose this repo, branch `main`, main file `app/streamlit_app.py`. Dependencies come from `requirements.txt`.
 
 ## References
 
-- Deng, Xu, Kohavi & Walker (2013). *Improving the Sensitivity of Online Controlled Experiments by Utilizing Pre-Experiment Data* (CUPED).
 - Kohavi, Tang & Xu (2020). *Trustworthy Online Controlled Experiments*. Cambridge University Press.
+- Deng, Xu, Kohavi & Walker (2013). *Improving the Sensitivity of Online Controlled Experiments by Utilizing Pre-Experiment Data*. WSDM.
 - Fabijan et al. (2019). *Diagnosing Sample Ratio Mismatch in Online Controlled Experiments*. KDD.
+- O'Brien & Fleming (1979). *A Multiple Testing Procedure for Clinical Trials*. Biometrics.
+- Jennison & Turnbull (2000). *Group Sequential Methods with Applications to Clinical Trials*.
+- Benjamini & Hochberg (1995). *Controlling the False Discovery Rate*. JRSS-B.

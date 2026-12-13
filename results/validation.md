@@ -20,3 +20,20 @@ Design: mean spend ~Rs 500, detect +Rs 10, pre-period correlation rho = 0.7. Pow
 ## Sample Ratio Mismatch check (threshold p < 0.001)
 - False alarms on a fair 50/50 split of 100,000 users (target 0.1%): 0.0% (95% MC interval 0.0%-0.1%)
 - Detection of a broken 49/51 split: 99.8% (95% MC interval 99.6%-99.9%)
+
+## The peeking problem (10 interim looks, 57,763 users/group)
+| Analysis | False positive rate (no effect) | Power (+5% lift) |
+|---|---|---|
+| One look at the planned end | 5.2% | 80.7% |
+| Naive peeking (stop at first p < 0.05) | **19.1%** | 87.7% |
+| O'Brien-Fleming boundaries | 5.1% | 79.0% |
+
+With a real effect, O'Brien-Fleming used on average 77% of the planned sample (it can stop early), while keeping the false positive rate at 5%.
+
+## Multiple metrics (20 metrics, 5 with a real effect)
+| Method | P(any false positive) | False discovery rate | Power |
+|---|---|---|---|
+| No correction | 52.7% | 12.8% | 85.3% |
+| Bonferroni | 3.9% | 1.4% | 48.8% |
+| Holm | 4.5% | 1.5% | 50.3% |
+| Benjamini-Hochberg | 14.9% | 3.7% | 65.2% |
