@@ -4,7 +4,7 @@
 
 Every method is checked by **Monte Carlo simulation**: thousands of synthetic experiments where the true effect is known, to verify that false positive rates, power and confidence-interval coverage match what statistics promises.
 
-**Live app:** _add your Streamlit Cloud link here_
+**Live app:** _https://adhyan777-abkit-appstreamlit-app-igm3sw.streamlit.app/_
 
 ## Features
 
